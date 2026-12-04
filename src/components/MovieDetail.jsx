@@ -185,7 +185,7 @@ export default function MovieDetail({ movie, onBack }) {
                           disabled={isDownloading}
                           title="Download .torrent file (may not work if YTS is blocked)"
                         >
-                          {isDownloading ? '⏳ Downloading...' : '💾 .torrent'}
+                          {isDownloading ? '⏳ Downloading...' : '💾 Torrent'}
                         </button>
                       </div>
                     </li>
