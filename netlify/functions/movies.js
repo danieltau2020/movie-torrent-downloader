@@ -106,29 +106,45 @@ export async function handler(event, context) {
       };
     }
 
-    // Action 5: Proxy torrent file download (bypasses yts.mx DNS issues)
+    // Action 5: Proxy torrent file download
     if (action === 'download-torrent' && torrentHash) {
-      for (const base of YTS_DOWNLOAD_MIRRORS) {
+      const mirrors = [
+        `https://yts.mx/torrent/download/${torrentHash}`,
+        `https://yts.lt/torrent/download/${torrentHash}`,
+        `https://yts.ag/torrent/download/${torrentHash}`,
+        `https://ytsapi.com/torrent/download/${torrentHash}`,
+      ];
+
+      for (const url of mirrors) {
         try {
-          const url = `${base}/${torrentHash}`;
           const res = await fetch(url, {
+            method: 'GET',
             headers: {
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+              'Accept': 'application/x-bittorrent,application/octet-stream,*/*',
+              'Referer': 'https://yts.mx/',
             },
             signal: AbortSignal.timeout(15000),
             redirect: 'follow',
           });
 
           if (res.ok) {
-            const contentType = res.headers.get('content-type');
-            if (contentType && contentType.includes('application/x-bittorrent')) {
-              const buffer = await res.arrayBuffer();
+            const contentType = res.headers.get('content-type') || '';
+            const buffer = await res.arrayBuffer();
+
+            // Accept torrent files or any non-HTML response over 1KB
+            if (
+              contentType.includes('application/x-bittorrent') ||
+              contentType.includes('application/octet-stream') ||
+              (buffer.byteLength > 1000 && !contentType.includes('text/html'))
+            ) {
               return {
                 statusCode: 200,
                 headers: {
                   'Content-Type': 'application/x-bittorrent',
                   'Content-Disposition': `attachment; filename="${torrentHash}.torrent"`,
                   'Access-Control-Allow-Origin': '*',
+                  'Cache-Control': 'public, max-age=3600',
                 },
                 body: Buffer.from(buffer).toString('base64'),
                 isBase64Encoded: true,
@@ -136,13 +152,18 @@ export async function handler(event, context) {
             }
           }
         } catch (err) {
-          console.warn(`Torrent download failed from ${base}:`, err.message);
+          console.warn(`Torrent download failed from ${url}:`, err.message);
         }
       }
 
+      // All mirrors failed - return JSON error so client can fallback
       return {
         statusCode: 404,
-        body: JSON.stringify({ error: 'Could not download torrent file from any mirror' }),
+        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+        body: JSON.stringify({
+          error: 'Torrent file unavailable from all mirrors. Use the Magnet or Copy button instead.',
+          hash: torrentHash,
+        }),
       };
     }
 

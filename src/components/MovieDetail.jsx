@@ -10,8 +10,9 @@ export default function MovieDetail({ movie, onBack }) {
   const [details, setDetails] = useState(null);
   const [torrents, setTorrents] = useState([]);
   const [loadingTorrents, setLoadingTorrents] = useState(true);
-  const [copiedHash, setCopiedHash] = useState(null);
-  const [downloadingHash, setDownloadingHash] = useState(null);
+  const [copiedIndex, setCopiedIndex] = useState(null);      // ← Use INDEX not hash
+  const [downloadingIndex, setDownloadingIndex] = useState(null); // ← Use INDEX not hash
+  const [toast, setToast] = useState(null);                   // ← New toast notification
 
   useEffect(() => {
     let cancelled = false;
@@ -40,38 +41,67 @@ export default function MovieDetail({ movie, onBack }) {
     return () => { cancelled = true; };
   }, [movie.id, movie.originalTitle, movie.year]);
 
-  const handleCopyMagnet = async (torrent) => {
+  // Auto-hide toast after 3 seconds
+  useEffect(() => {
+    if (toast) {
+      const timer = setTimeout(() => setToast(null), 3500);
+      return () => clearTimeout(timer);
+    }
+  }, [toast]);
+
+  const showToast = (message, type = 'info') => {
+    setToast({ message, type });
+  };
+
+  const handleCopyMagnet = async (torrent, index) => {
     const magnet = buildMagnet(torrent, movie.title);
     try {
       await navigator.clipboard.writeText(magnet);
-      setCopiedHash(torrent.hash);
-      setTimeout(() => setCopiedHash(null), 2000);
     } catch (err) {
+      // Fallback for older browsers
       const textArea = document.createElement('textarea');
       textArea.value = magnet;
       document.body.appendChild(textArea);
       textArea.select();
       document.execCommand('copy');
       document.body.removeChild(textArea);
-      setCopiedHash(torrent.hash);
-      setTimeout(() => setCopiedHash(null), 2000);
     }
+    setCopiedIndex(index);
+    showToast('✅ Magnet link copied to clipboard! Paste it into your torrent client.', 'success');
+    setTimeout(() => setCopiedIndex(null), 2500);
   };
 
-  const handleDownloadTorrent = async (torrent) => {
-    setDownloadingHash(torrent.hash);
+  const handleDownloadTorrent = async (torrent, index) => {
+    setDownloadingIndex(index);
     try {
       await downloadTorrentFile(torrent.hash);
+      showToast('✅ .torrent file downloaded! Open it with your torrent client.', 'success');
     } catch (err) {
-      alert('Failed to download torrent file. Try the magnet link instead.');
+      showToast('❌ .torrent download failed. Use the Magnet or Copy button instead.', 'error');
     } finally {
-      setDownloadingHash(null);
+      setDownloadingIndex(null);
     }
   };
 
-  const handleMagnetClick = (torrent) => {
+  const handleMagnetClick = async (torrent, index) => {
     const magnet = buildMagnet(torrent, movie.title);
+
+    // Try to open magnet link
     window.location.href = magnet;
+
+    // Also copy to clipboard as fallback (in case browser blocks magnet:)
+    try {
+      await navigator.clipboard.writeText(magnet);
+      showToast(
+        '🧲 Magnet link opened (and copied to clipboard as backup). If nothing happened, paste the link into your torrent client manually.',
+        'info'
+      );
+    } catch {
+      showToast(
+        '🧲 Magnet link opened. If your torrent client did not launch, use the Copy button instead.',
+        'info'
+      );
+    }
   };
 
   const director = details?.credits?.crew?.find((c) => c.job === 'Director')?.name;
@@ -83,6 +113,13 @@ export default function MovieDetail({ movie, onBack }) {
 
       {movie.backdrop && (
         <div className="backdrop" style={{ backgroundImage: `url(${movie.backdrop})` }} />
+      )}
+
+      {/* Toast notification */}
+      {toast && (
+        <div className={`toast toast-${toast.type}`}>
+          {toast.message}
+        </div>
       )}
 
       <div className="detail-layout">
@@ -112,10 +149,10 @@ export default function MovieDetail({ movie, onBack }) {
           ) : (
             <ul className="torrent-list">
               {torrents.map((t, i) => {
-                const isCopied = copiedHash === t.hash;
-                const isDownloading = downloadingHash === t.hash;
+                const isCopied = copiedIndex === i;
+                const isDownloading = downloadingIndex === i;
                 return (
-                  <li key={i} className="torrent-item">
+                  <li key={`${t.hash}-${i}`} className="torrent-item">
                     <div className="torrent-meta">
                       <span className="quality">{t.quality}</span>
                       <span className="type">{t.type || 'bluray'}</span>
@@ -125,21 +162,21 @@ export default function MovieDetail({ movie, onBack }) {
                     <div className="torrent-actions">
                       <button
                         className="btn magnet"
-                        onClick={() => handleMagnetClick(t)}
+                        onClick={() => handleMagnetClick(t, i)}
                         title="Open in torrent client"
                       >
                         🧲 Magnet
                       </button>
                       <button
                         className="btn copy"
-                        onClick={() => handleCopyMagnet(t)}
+                        onClick={() => handleCopyMagnet(t, i)}
                         title="Copy magnet link to clipboard"
                       >
                         {isCopied ? '✅ Copied!' : '📋 Copy'}
                       </button>
                       <button
                         className="btn file"
-                        onClick={() => handleDownloadTorrent(t)}
+                        onClick={() => handleDownloadTorrent(t, i)}
                         disabled={isDownloading}
                         title="Download .torrent file"
                       >

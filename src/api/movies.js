@@ -31,21 +31,41 @@ export async function findTorrents(title, year) {
 }
 
 /**
- * Download torrent file via Netlify proxy (bypasses yts.mx DNS issues)
+ * Download torrent file via Netlify proxy.
+ * Falls back to direct YTS link if proxy fails.
  */
 export async function downloadTorrentFile(torrentHash) {
-  const res = await fetch(`${API_BASE}?action=download-torrent&torrentHash=${torrentHash}`);
-  if (!res.ok) throw new Error('Failed to download torrent file');
+  // Try Netlify proxy first
+  try {
+    const res = await fetch(`${API_BASE}?action=download-torrent&torrentHash=${torrentHash}`);
+    if (res.ok) {
+      const blob = await res.blob();
+      if (blob.size > 100) {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${torrentHash}.torrent`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        return;
+      }
+    }
+  } catch (err) {
+    console.warn('Proxy download failed, trying direct:', err.message);
+  }
 
-  const blob = await res.blob();
-  const url = window.URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${torrentHash}.torrent`;
-  document.body.appendChild(a);
-  a.click();
-  window.URL.revokeObjectURL(url);
-  document.body.removeChild(a);
+  // Fallback: open direct YTS link in new tab
+  const directUrl = `https://yts.mx/torrent/download/${torrentHash}`;
+  const link = document.createElement('a');
+  link.href = directUrl;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.download = `${torrentHash}.torrent`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
 }
 
 export function getPosterUrl(path, size = 'w500') {
@@ -98,6 +118,8 @@ export function buildMagnet(torrent, movieTitle) {
     'udp://exodus.desync.com:6969',
     'udp://tracker.leechers-paradise.org:6969',
     'udp://tracker.coppersurfer.tk:6969',
+    'udp://tracker.internetwarriors.net:1337',
+    'udp://tracker.pirateparty.gr:6969',
   ].map((t) => `&tr=${encodeURIComponent(t)}`).join('');
 
   return `magnet:?xt=urn:btih:${torrent.hash}&dn=${encodeURIComponent(
