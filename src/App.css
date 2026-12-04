@@ -393,3 +393,83 @@ body {
 .torrent-notice strong {
   color: #bfdbfe;
 }
+
+/* ===== Genre Filter Bar ===== */
+.filter-bar {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.filter-bar label {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.filter-bar select {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-size: 0.95rem;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.filter-bar select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(229, 9, 20, 0.15);
+}
+.filter-bar select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.filter-hint {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-style: italic;
+}
+
+/* ===== Pagination Controls ===== */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 32px 0 12px;
+  flex-wrap: wrap;
+}
+.page-btn {
+  padding: 10px 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.page-btn:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(229, 9, 20, 0.3);
+}
+.page-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.page-info {
+  color: var(--muted);
+  font-size: 0.95rem;
+  min-width: 130px;
+  text-align: center;
+}
+.page-info strong {
+  color: var(--accent-2);
+}

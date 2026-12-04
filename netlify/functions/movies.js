@@ -1,8 +1,7 @@
-// Netlify Function: TMDB for browsing + YTS for torrents + torrent file proxy
+// Netlify Function: TMDB for browsing/search/pagination + YTS for torrents
 const TMDB_API_KEY = process.env.TMDB_API_KEY || '';
 const TMDB_BASE = 'https://api.themoviedb.org/3';
 
-// YTS API mirrors - yts.bz is the NEW official domain
 const YTS_MIRRORS = [
   'https://yts.bz/api/v2',
   'https://yts.gg/api/v2',
@@ -11,7 +10,6 @@ const YTS_MIRRORS = [
   'https://yts.am/api/v2',
 ];
 
-// YTS download mirrors - yts.bz is the NEW official domain
 const YTS_DOWNLOAD_MIRRORS = [
   'https://yts.bz/torrent/download',
   'https://yts.gg/torrent/download',
@@ -26,6 +24,7 @@ async function fetchTMDB(endpoint, params = {}) {
   const query = new URLSearchParams({
     api_key: TMDB_API_KEY,
     language: 'en-US',
+    include_adult: 'false',
     ...params,
   });
 
@@ -65,27 +64,48 @@ async function fetchYTS(queryTerm) {
   return [];
 }
 
+// TMDB caps usable pages at 500 — guard against absurd "Page 1 of 1000"
+const capPages = (n) => Math.min(Number(n) || 0, 500);
+
 export async function handler(event, context) {
-  const { action, query, movieId, title, year, torrentHash } = event.queryStringParameters || {};
+  const {
+    action, query, movieId, title, year, torrentHash,
+    page = '1', genre = '', sort_by = 'popularity.desc',
+  } = event.queryStringParameters || {};
 
   try {
-    // Action 1: Browse popular movies (TMDB)
-    if (action === 'popular') {
-      const data = await fetchTMDB('/movie/popular', { page: '1' });
+    // Action 1: Browse / discover movies with genre + pagination (TMDB)
+    if (action === 'browse') {
+      const params = { page, sort_by };
+      if (genre) params.with_genres = genre;
+
+      const data = await fetchTMDB('/discover/movie', params);
       return {
         statusCode: 200,
         headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
-        body: JSON.stringify({ source: 'tmdb', data: data.results || [] }),
+        body: JSON.stringify({
+          source: 'tmdb',
+          page: Number(data.page) || Number(page),
+          total_pages: capPages(data.total_pages),
+          total_results: data.total_results || 0,
+          results: data.results || [],
+        }),
       };
     }
 
-    // Action 2: Search movies (TMDB)
+    // Action 2: Search movies with pagination (TMDB)
     if (action === 'search' && query) {
-      const data = await fetchTMDB('/search/movie', { query, page: '1' });
+      const data = await fetchTMDB('/search/movie', { query, page });
       return {
         statusCode: 200,
         headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
-        body: JSON.stringify({ source: 'tmdb', data: data.results || [] }),
+        body: JSON.stringify({
+          source: 'tmdb',
+          page: Number(data.page) || Number(page),
+          total_pages: capPages(data.total_pages),
+          total_results: data.total_results || 0,
+          results: data.results || [],
+        }),
       };
     }
 
@@ -112,13 +132,11 @@ export async function handler(event, context) {
       };
     }
 
-    // Action 5: Proxy torrent file download via yts.bz (NEW official domain)
+    // Action 5: Proxy torrent file download via yts.bz
     if (action === 'download-torrent' && torrentHash) {
       for (const base of YTS_DOWNLOAD_MIRRORS) {
         try {
-          const url = `${base}/${torrentHash}`;
-          const res = await fetch(url, {
-            method: 'GET',
+          const res = await fetch(`${base}/${torrentHash}`, {
             headers: {
               'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
               'Accept': 'application/x-bittorrent,application/octet-stream,*/*',
@@ -131,8 +149,6 @@ export async function handler(event, context) {
           if (res.ok) {
             const contentType = res.headers.get('content-type') || '';
             const buffer = await res.arrayBuffer();
-
-            // Accept torrent files or any non-HTML response over 1KB
             if (
               contentType.includes('application/x-bittorrent') ||
               contentType.includes('application/octet-stream') ||
@@ -166,14 +182,8 @@ export async function handler(event, context) {
       };
     }
 
-    return {
-      statusCode: 400,
-      body: JSON.stringify({ error: 'Invalid action' }),
-    };
+    return { statusCode: 400, body: JSON.stringify({ error: 'Invalid action' }) };
   } catch (error) {
-    return {
-      statusCode: 500,
-      body: JSON.stringify({ error: error.message }),
-    };
+    return { statusCode: 500, body: JSON.stringify({ error: error.message }) };
   }
 }

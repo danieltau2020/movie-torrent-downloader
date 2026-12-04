@@ -1,17 +1,42 @@
+import { genreName } from '../data/genres';
+
 const API_BASE = '/.netlify/functions/movies';
 
-export async function getPopularMovies() {
-  const res = await fetch(`${API_BASE}?action=popular`);
+/**
+ * Browse / discover movies with optional genre filter + pagination.
+ */
+export async function browseMovies({ genreId = '', page = 1, sortBy = 'popularity.desc' } = {}) {
+  const params = new URLSearchParams({ action: 'browse', page: String(page), sort_by: sortBy });
+  if (genreId) params.set('genre', genreId);
+
+  const res = await fetch(`${API_BASE}?${params}`);
   if (!res.ok) throw new Error(`Failed to fetch: ${res.status}`);
   const json = await res.json();
-  return normalizeTMDBMovies(json.data || []);
+  return {
+    movies: normalizeTMDBMovies(json.results || []),
+    totalPages: json.total_pages || 0,
+    page: json.page || page,
+  };
 }
 
-export async function searchMovies(query) {
-  const res = await fetch(`${API_BASE}?action=search&query=${encodeURIComponent(query)}`);
+/**
+ * Search movies with pagination.
+ */
+export async function searchMovies(query, page = 1) {
+  const params = new URLSearchParams({
+    action: 'search',
+    query,
+    page: String(page),
+  });
+
+  const res = await fetch(`${API_BASE}?${params}`);
   if (!res.ok) throw new Error(`Failed to fetch: ${res.status}`);
   const json = await res.json();
-  return normalizeTMDBMovies(json.data || []);
+  return {
+    movies: normalizeTMDBMovies(json.results || []),
+    totalPages: json.total_pages || 0,
+    page: json.page || page,
+  };
 }
 
 export async function getMovieDetails(movieId) {
@@ -30,24 +55,15 @@ export async function findTorrents(title, year) {
   return json.data || [];
 }
 
-/**
- * Download torrent file via Netlify proxy.
- * NO fallback to direct YTS link (it's blocked).
- */
 export async function downloadTorrentFile(torrentHash) {
   const res = await fetch(`${API_BASE}?action=download-torrent&torrentHash=${torrentHash}`);
-
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
     throw new Error(errorData.error || `Server returned ${res.status}`);
   }
 
   const blob = await res.blob();
-
-  // Validate it's actually a torrent file (not an HTML error page)
-  if (blob.size < 100) {
-    throw new Error('Downloaded file is too small — likely an error page');
-  }
+  if (blob.size < 100) throw new Error('Downloaded file is too small — likely an error page');
 
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -82,22 +98,11 @@ function normalizeTMDBMovie(m) {
     poster: getPosterUrl(m.poster_path),
     backdrop: getBackdropUrl(m.backdrop_path),
     overview: m.overview || 'No description available.',
-    genres: m.genre_ids ? m.genre_ids.slice(0, 3).map(idToGenre) : [],
+    genres: m.genre_ids ? m.genre_ids.slice(0, 3).map(genreName) : [],
     runtime: m.runtime || null,
     language: m.original_language?.toUpperCase() || 'EN',
     originalTitle: m.title || m.name,
   };
-}
-
-function idToGenre(id) {
-  const genres = {
-    28: 'Action', 12: 'Adventure', 16: 'Animation', 35: 'Comedy',
-    80: 'Crime', 99: 'Documentary', 18: 'Drama', 10751: 'Family',
-    14: 'Fantasy', 36: 'History', 27: 'Horror', 10402: 'Music',
-    9648: 'Mystery', 10749: 'Romance', 878: 'Sci-Fi', 53: 'Thriller',
-    10752: 'War', 37: 'Western',
-  };
-  return genres[id] || 'Other';
 }
 
 export function buildMagnet(torrent, movieTitle) {
