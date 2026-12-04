@@ -1,0 +1,117 @@
+const API_BASE = '/.netlify/functions/movies';
+const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p/w500';
+
+/**
+ * Get popular movies from TMDB
+ */
+export async function getPopularMovies() {
+  const res = await fetch(`${API_BASE}?action=popular`);
+  if (!res.ok) throw new Error(`Failed to fetch: ${res.status}`);
+  const json = await res.json();
+  return normalizeTMDBMovies(json.data || []);
+}
+
+/**
+ * Search movies on TMDB
+ */
+export async function searchMovies(query) {
+  const res = await fetch(`${API_BASE}?action=search&query=${encodeURIComponent(query)}`);
+  if (!res.ok) throw new Error(`Failed to fetch: ${res.status}`);
+  const json = await res.json();
+  return normalizeTMDBMovies(json.data || []);
+}
+
+/**
+ * Get movie details from TMDB
+ */
+export async function getMovieDetails(movieId) {
+  const res = await fetch(`${API_BASE}?action=details&movieId=${movieId}`);
+  if (!res.ok) throw new Error(`Failed to fetch: ${res.status}`);
+  const json = await res.json();
+  return normalizeTMDBMovie(json.data);
+}
+
+/**
+ * Find torrents on YTS for a given title
+ */
+export async function findTorrents(title, year) {
+  const res = await fetch(
+    `${API_BASE}?action=torrents&title=${encodeURIComponent(title)}${year ? `&year=${year}` : ''}`
+  );
+  if (!res.ok) throw new Error(`Failed to fetch torrents: ${res.status}`);
+  const json = await res.json();
+  return json.data || [];
+}
+
+/**
+ * Build poster URL from TMDB path
+ */
+export function getPosterUrl(path, size = 'w500') {
+  if (!path) return 'https://via.placeholder.com/500x750?text=No+Poster';
+  return `https://image.tmdb.org/t/p/${size}${path}`;
+}
+
+/**
+ * Build backdrop URL (for detail view)
+ */
+export function getBackdropUrl(path) {
+  if (!path) return '';
+  return `https://image.tmdb.org/t/p/original${path}`;
+}
+
+/**
+ * Normalize TMDB movie objects to our app format
+ */
+function normalizeTMDBMovies(movies) {
+  return movies.map(normalizeTMDBMovie);
+}
+
+function normalizeTMDBMovie(m) {
+  return {
+    id: m.id,
+    title: m.title || m.name || 'Unknown',
+    year: m.release_date ? m.release_date.split('-')[0] : '—',
+    rating: m.vote_average ? m.vote_average.toFixed(1) : 'N/A',
+    poster: getPosterUrl(m.poster_path),
+    backdrop: getBackdropUrl(m.backdrop_path),
+    overview: m.overview || 'No description available.',
+    genres: m.genre_ids ? m.genre_ids.slice(0, 3).map(idToGenre) : [],
+    runtime: m.runtime || null,
+    language: m.original_language?.toUpperCase() || 'EN',
+    // For torrent lookup
+    originalTitle: m.title || m.name,
+  };
+}
+
+/**
+ * Simple genre ID to name mapping (TMDB)
+ */
+function idToGenre(id) {
+  const genres = {
+    28: 'Action', 12: 'Adventure', 16: 'Animation', 35: 'Comedy',
+    80: 'Crime', 99: 'Documentary', 18: 'Drama', 10751: 'Family',
+    14: 'Fantasy', 36: 'History', 27: 'Horror', 10402: 'Music',
+    9648: 'Mystery', 10749: 'Romance', 878: 'Sci-Fi', 53: 'Thriller',
+    10752: 'War', 37: 'Western',
+  };
+  return genres[id] || 'Other';
+}
+
+/**
+ * Build magnet link from YTS torrent
+ */
+export function buildMagnet(torrent, movieTitle) {
+  const trackers = [
+    'udp://open.demonii.com:1337/announce',
+    'udp://tracker.openbittorrent.com:80',
+    'udp://tracker.opentrackr.org:1337',
+  ].map((t) => `&tr=${encodeURIComponent(t)}`).join('');
+
+  return `magnet:?xt=urn:btih:${torrent.hash}&dn=${encodeURIComponent(
+    `${movieTitle} ${torrent.quality}`
+  )}${trackers}`;
+}
+
+export function torrentFileUrl(hash) {
+  return `https://yts.mx/torrent/download/${hash.toUpperCase()}`;
+}

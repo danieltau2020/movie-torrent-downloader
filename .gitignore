@@ -12,6 +12,7 @@ dist
 .env
 .DS_Store
 *.log
+netlify/functions/node_modules
 dist-ssr
 *.local
 

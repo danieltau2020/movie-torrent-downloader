@@ -236,3 +236,48 @@ body {
 .movie-card .summary {
   flex: 1;
 }
+
+/* Backdrop image behind detail view */
+.backdrop {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 400px;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.25;
+  filter: blur(20px);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.movie-detail { position: relative; z-index: 1; }
+
+.genres-detail {
+  color: var(--accent-2);
+  font-size: 0.95rem;
+  margin-bottom: 12px;
+  font-weight: 500;
+}
+
+.cast {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-top: 10px;
+  line-height: 1.5;
+}
+
+.loading-torrents {
+  color: var(--muted);
+  font-style: italic;
+  padding: 10px 0;
+}
+
+.no-torrents {
+  color: var(--muted);
+  font-style: italic;
+  padding: 10px 0;
+  background: var(--bg-2);
+  border-left: 3px solid var(--accent-2);
+  padding: 12px 16px;
+  border-radius: 6px;
+}

@@ -1,29 +1,70 @@
-import { buildMagnet, torrentFileUrl } from '../api/yts';
+import { useState, useEffect } from 'react';
+import { getMovieDetails, findTorrents, buildMagnet, torrentFileUrl, getBackdropUrl } from '../api/movies';
 
 export default function MovieDetail({ movie, onBack }) {
-  const torrents = movie.torrents || [];
-  const poster = movie.large_cover_image || movie.medium_cover_image;
+  const [details, setDetails] = useState(null);
+  const [torrents, setTorrents] = useState([]);
+  const [loadingTorrents, setLoadingTorrents] = useState(true);
+
+  useEffect(() => {
+    // Load full details + torrents when detail view opens
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const [fullDetails, ytsResults] = await Promise.all([
+          getMovieDetails(movie.id),
+          findTorrents(movie.originalTitle, movie.year),
+        ]);
+        if (!cancelled) {
+          setDetails(fullDetails);
+          // Find matching YTS movie (best match by title similarity)
+          const match = ytsResults.find((m) =>
+            m.title.toLowerCase().includes(movie.originalTitle.toLowerCase().split(' ')[0])
+          ) || ytsResults[0];
+          setTorrents(match?.torrents || []);
+        }
+      } catch (err) {
+        console.error('Failed to load details/torrents:', err);
+      } finally {
+        if (!cancelled) setLoadingTorrents(false);
+      }
+    };
+
+    load();
+    return () => { cancelled = true; };
+  }, [movie.id, movie.originalTitle, movie.year]);
+
+  const backdrop = details?.backdrop || movie.backdrop;
+  const director = details?.credits?.crew?.find((c) => c.job === 'Director')?.name;
+  const cast = details?.credits?.cast?.slice(0, 5).map((c) => c.name).join(', ');
 
   return (
     <div className="movie-detail">
       <button className="back-btn" onClick={onBack}>← Back to results</button>
 
+      {backdrop && <div className="backdrop" style={{ backgroundImage: `url(${backdrop})` }} />}
+
       <div className="detail-layout">
-        {poster && (
-          <img src={poster} alt={movie.title} className="detail-poster" />
-        )}
+        <img src={movie.poster} alt={movie.title} className="detail-poster" />
 
         <div className="detail-info">
           <h2>{movie.title} <span className="year">({movie.year})</span></h2>
           <p className="meta">
-            {movie.rating?.toFixed(1)} ★ • {movie.runtime} min •{' '}
-            {movie.genres?.join(', ')} • {movie.language?.toUpperCase()}
+            {movie.rating} ★ • {details?.runtime || movie.runtime || '—'} min • {movie.language}
+            {director && ` • Dir: ${director}`}
           </p>
-          <p className="synopsis">{movie.description_full || movie.description || 'No synopsis available.'}</p>
+          <p className="genres-detail">{movie.genres.join(' • ')}</p>
+          <p className="synopsis">{movie.overview}</p>
+          {cast && <p className="cast"><strong>Cast:</strong> {cast}</p>}
 
           <h3>📥 Available Torrents</h3>
-          {torrents.length === 0 ? (
-            <p className="no-torrents">No torrents available for this movie.</p>
+          {loadingTorrents ? (
+            <p className="loading-torrents">🔍 Searching for torrents...</p>
+          ) : torrents.length === 0 ? (
+            <p className="no-torrents">
+              No torrents found for this title on YTS. Try searching for it directly or check back later.
+            </p>
           ) : (
             <ul className="torrent-list">
               {torrents.map((t, i) => {
@@ -33,27 +74,13 @@ export default function MovieDetail({ movie, onBack }) {
                   <li key={i} className="torrent-item">
                     <div className="torrent-meta">
                       <span className="quality">{t.quality}</span>
-                      <span className="type">{t.type || 'movie'}</span>
+                      <span className="type">{t.type || 'bluray'}</span>
                       <span className="size">{t.size}</span>
                       {t.video_codec && <span className="codec">{t.video_codec}</span>}
-                      {t.bit_depth && <span className="bit">{t.bit_depth}bit</span>}
                     </div>
                     <div className="torrent-actions">
-                      <a
-                        href={magnet}
-                        className="btn magnet"
-                        title="Open in your torrent client"
-                      >
-                        🧲 Magnet
-                      </a>
-                      <a
-                        href={file}
-                        className="btn file"
-                        download
-                        title="Download .torrent file"
-                      >
-                        💾 .torrent
-                      </a>
+                      <a href={magnet} className="btn magnet">🧲 Magnet</a>
+                      <a href={file} className="btn file" download>💾 .torrent</a>
                     </div>
                   </li>
                 );
