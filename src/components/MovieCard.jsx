@@ -13,7 +13,17 @@ export default function MovieCard({ movie, onClick }) {
       <div className="info">
         <h3>{movie.title}</h3>
         <p className="meta">
-          {movie.year} • {movie.runtime ? `${movie.runtime}m` : '—'} • {movie.genre?.[0] ?? '—'}
+          {movie.year} • {movie.runtime ? `${movie.runtime}m` : '—'}
+        </p>
+        <p className="genres">
+          {movie.genres?.slice(0, 2).join(', ') || '—'}
+        </p>
+        <p className="summary">
+          {movie.summary
+            ? movie.summary.length > 80
+              ? movie.summary.substring(0, 80) + '...'
+              : movie.summary
+            : 'No description available.'}
         </p>
       </div>
     </article>

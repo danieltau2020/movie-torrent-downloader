@@ -201,3 +201,38 @@ body {
 }
 .app-footer a { color: var(--accent-2); text-decoration: none; }
 .app-footer a:hover { text-decoration: underline; }
+
+/* New styles for brief movie details on cards */
+.genres {
+  color: var(--accent-2);
+  font-size: 0.8rem;
+  margin-top: 4px;
+  font-weight: 500;
+}
+
+.summary {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  margin-top: 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Make cards slightly taller to fit summary */
+.movie-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.movie-card .info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.movie-card .summary {
+  flex: 1;
+}
