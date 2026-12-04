@@ -2,48 +2,48 @@ import { genreName } from '../data/genres';
 
 const API_BASE = '/.netlify/functions/movies';
 
-/**
- * Browse / discover movies with optional genre filter + pagination.
- */
-export async function browseMovies({ genreId = '', page = 1, sortBy = 'popularity.desc' } = {}) {
-  const params = new URLSearchParams({ action: 'browse', page: String(page), sort_by: sortBy });
+export async function browseMovies({ mediaType = 'movie', genreId = '', page = 1, sortBy = 'popularity.desc' } = {}) {
+  const params = new URLSearchParams({
+    action: 'browse',
+    page: String(page),
+    sort_by: sortBy,
+    media_type: mediaType,
+  });
   if (genreId) params.set('genre', genreId);
 
   const res = await fetch(`${API_BASE}?${params}`);
   if (!res.ok) throw new Error(`Failed to fetch: ${res.status}`);
   const json = await res.json();
   return {
-    movies: normalizeTMDBMovies(json.results || []),
+    movies: normalizeTMDBMovies(json.results || [], mediaType),
     totalPages: json.total_pages || 0,
     page: json.page || page,
   };
 }
 
-/**
- * Search movies with pagination.
- */
-export async function searchMovies(query, page = 1) {
+export async function searchMovies(query, page = 1, mediaType = 'movie') {
   const params = new URLSearchParams({
     action: 'search',
     query,
     page: String(page),
+    media_type: mediaType,
   });
 
   const res = await fetch(`${API_BASE}?${params}`);
   if (!res.ok) throw new Error(`Failed to fetch: ${res.status}`);
   const json = await res.json();
   return {
-    movies: normalizeTMDBMovies(json.results || []),
+    movies: normalizeTMDBMovies(json.results || [], mediaType),
     totalPages: json.total_pages || 0,
     page: json.page || page,
   };
 }
 
-export async function getMovieDetails(movieId) {
-  const res = await fetch(`${API_BASE}?action=details&movieId=${movieId}`);
+export async function getMovieDetails(movieId, mediaType = 'movie') {
+  const res = await fetch(`${API_BASE}?action=details&movieId=${movieId}&media_type=${mediaType}`);
   if (!res.ok) throw new Error(`Failed to fetch: ${res.status}`);
   const json = await res.json();
-  return normalizeTMDBMovie(json.data);
+  return normalizeTMDBMovie(json.data, mediaType);
 }
 
 export async function findTorrents(title, year) {
@@ -85,23 +85,27 @@ export function getBackdropUrl(path) {
   return `https://image.tmdb.org/t/p/original${path}`;
 }
 
-function normalizeTMDBMovies(movies) {
-  return movies.map(normalizeTMDBMovie);
+function normalizeTMDBMovies(movies, mediaType = 'movie') {
+  return movies.map((m) => normalizeTMDBMovie(m, mediaType));
 }
 
-function normalizeTMDBMovie(m) {
+function normalizeTMDBMovie(m, mediaType = 'movie') {
+  const isTv = mediaType === 'tv';
+  const date = isTv ? m.first_air_date : m.release_date;
+  
   return {
     id: m.id,
     title: m.title || m.name || 'Unknown',
-    year: m.release_date ? m.release_date.split('-')[0] : '—',
+    year: date ? date.split('-')[0] : '—',
     rating: m.vote_average ? m.vote_average.toFixed(1) : 'N/A',
     poster: getPosterUrl(m.poster_path),
     backdrop: getBackdropUrl(m.backdrop_path),
     overview: m.overview || 'No description available.',
     genres: m.genre_ids ? m.genre_ids.slice(0, 3).map(genreName) : [],
-    runtime: m.runtime || null,
+    runtime: m.runtime || m.episode_run_time?.[0] || null,
     language: m.original_language?.toUpperCase() || 'EN',
     originalTitle: m.title || m.name,
+    mediaType: isTv ? 'tv' : 'movie',
   };
 }
 

@@ -1,4 +1,3 @@
-// Netlify Function: TMDB for browsing/search/pagination + YTS for torrents
 const TMDB_API_KEY = process.env.TMDB_API_KEY || '';
 const TMDB_BASE = 'https://api.themoviedb.org/3';
 
@@ -64,22 +63,22 @@ async function fetchYTS(queryTerm) {
   return [];
 }
 
-// TMDB caps usable pages at 500 — guard against absurd "Page 1 of 1000"
 const capPages = (n) => Math.min(Number(n) || 0, 500);
 
 export async function handler(event, context) {
   const {
     action, query, movieId, title, year, torrentHash,
-    page = '1', genre = '', sort_by = 'popularity.desc',
+    page = '1', genre = '', sort_by = 'popularity.desc', media_type = 'movie',
   } = event.queryStringParameters || {};
 
   try {
-    // Action 1: Browse / discover movies with genre + pagination (TMDB)
+    // Action 1: Browse / discover (Movies or TV)
     if (action === 'browse') {
+      const endpoint = media_type === 'tv' ? '/discover/tv' : '/discover/movie';
       const params = { page, sort_by };
       if (genre) params.with_genres = genre;
 
-      const data = await fetchTMDB('/discover/movie', params);
+      const data = await fetchTMDB(endpoint, params);
       return {
         statusCode: 200,
         headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
@@ -93,9 +92,10 @@ export async function handler(event, context) {
       };
     }
 
-    // Action 2: Search movies with pagination (TMDB)
+    // Action 2: Search (Movies or TV)
     if (action === 'search' && query) {
-      const data = await fetchTMDB('/search/movie', { query, page });
+      const endpoint = media_type === 'tv' ? '/search/tv' : '/search/movie';
+      const data = await fetchTMDB(endpoint, { query, page });
       return {
         statusCode: 200,
         headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
@@ -109,10 +109,11 @@ export async function handler(event, context) {
       };
     }
 
-    // Action 3: Get movie details (TMDB)
+    // Action 3: Get details (Movies or TV)
     if (action === 'details' && movieId) {
-      const data = await fetchTMDB(`/movie/${movieId}`, {
-        append_to_response: 'credits,videos',
+      const endpoint = media_type === 'tv' ? 'tv' : 'movie';
+      const data = await fetchTMDB(`/${endpoint}/${movieId}`, {
+        append_to_response: 'credits',
       });
       return {
         statusCode: 200,
@@ -121,7 +122,7 @@ export async function handler(event, context) {
       };
     }
 
-    // Action 4: Find torrents for a movie (YTS)
+    // Action 4: Find torrents (YTS)
     if (action === 'torrents' && title) {
       const searchQuery = year ? `${title} ${year}` : title;
       const movies = await fetchYTS(searchQuery);
@@ -132,7 +133,7 @@ export async function handler(event, context) {
       };
     }
 
-    // Action 5: Proxy torrent file download via yts.bz
+    // Action 5: Proxy torrent file download
     if (action === 'download-torrent' && torrentHash) {
       for (const base of YTS_DOWNLOAD_MIRRORS) {
         try {

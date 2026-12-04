@@ -20,7 +20,7 @@ export default function MovieDetail({ movie, onBack }) {
     const load = async () => {
       try {
         const [fullDetails, ytsResults] = await Promise.all([
-          getMovieDetails(movie.id),
+          getMovieDetails(movie.id, movie.mediaType),
           findTorrents(movie.originalTitle, movie.year),
         ]);
         if (!cancelled) {

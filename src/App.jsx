@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import SearchBar from './components/SearchBar';
 import FilterBar from './components/FilterBar';
+import MediaTypeToggle from './components/MediaTypeToggle';
 import Pagination from './components/Pagination';
 import MovieGrid from './components/MovieGrid';
 import MovieDetail from './components/MovieDetail';
 import { browseMovies, searchMovies } from './api/movies';
 
-// Random starting page (1–12) so the app never shows the same static list twice
 const randomStartPage = () => 1 + Math.floor(Math.random() * 12);
 
 export default function App() {
@@ -17,10 +17,10 @@ export default function App() {
 
   const [query, setQuery] = useState('');
   const [genreId, setGenreId] = useState('');
+  const [mediaType, setMediaType] = useState('movie'); // 'movie' or 'tv'
   const [page, setPage] = useState(randomStartPage);
   const [totalPages, setTotalPages] = useState(0);
 
-  // Single source of truth: whenever page / genre / query change, load data
   useEffect(() => {
     let cancelled = false;
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -32,14 +32,14 @@ export default function App() {
       try {
         const isSearch = query.trim().length > 0;
         const result = isSearch
-          ? await searchMovies(query.trim(), page)
-          : await browseMovies({ genreId, page });
+          ? await searchMovies(query.trim(), page, mediaType)
+          : await browseMovies({ mediaType, genreId, page });
 
         if (cancelled) return;
         setMovies(result.movies);
         setTotalPages(result.totalPages);
         if (result.movies.length === 0) {
-          setError(isSearch ? `No movies found for "${query}".` : 'No movies on this page.');
+          setError(isSearch ? `No ${mediaType === 'tv' ? 'series' : 'movies'} found for "${query}".` : 'No results on this page.');
         }
       } catch (err) {
         if (!cancelled) {
@@ -53,12 +53,12 @@ export default function App() {
     }
 
     return () => { cancelled = true; };
-  }, [page, genreId, query]);
+  }, [page, genreId, query, mediaType]);
 
   const handleSearch = (term) => {
     setSelected(null);
     setQuery(term);
-    setPage(1); // reset pagination when a new search runs
+    setPage(1);
   };
 
   const handleClear = () => {
@@ -70,7 +70,14 @@ export default function App() {
   const handleGenreChange = (value) => {
     setSelected(null);
     setGenreId(value);
-    setPage(1); // changing genre resets to page 1
+    setPage(1);
+  };
+
+  const handleMediaTypeChange = (type) => {
+    setSelected(null);
+    setMediaType(type);
+    setGenreId(''); // CRITICAL: Clear genre because Movie/TV genre IDs are different in TMDB
+    setPage(1);
   };
 
   const goPrev = () => setPage((p) => Math.max(1, p - 1));
@@ -79,14 +86,18 @@ export default function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>🎬 Movie Torrent Finder</h1>
-        <p className="subtitle">Browse by genre • Paginate • Find torrents • Download magnet or .torrent</p>
+        <h1>🎬 Movie & TV Torrent Finder</h1>
+        <p className="subtitle">Browse Movies & Series • Filter by Genre • Find Torrents</p>
         <SearchBar onSearch={handleSearch} onClear={handleClear} initial={query} />
-        <FilterBar value={genreId} onChange={handleGenreChange} disabled={query.trim().length > 0} />
+        
+        <div className="controls-row">
+          <MediaTypeToggle value={mediaType} onChange={handleMediaTypeChange} />
+          <FilterBar value={genreId} onChange={handleGenreChange} disabled={query.trim().length > 0} />
+        </div>
       </header>
 
       <main className="app-main">
-        {loading && <div className="status">⏳ Loading movies...</div>}
+        {loading && <div className="status">⏳ Loading {mediaType === 'tv' ? 'series' : 'movies'}...</div>}
         {error && !loading && (
           <div className="status error">
             ⚠️ {error}
@@ -111,8 +122,8 @@ export default function App() {
 
       <footer className="app-footer">
         <p>
-          Movie data from <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">TMDB</a> •
-          Torrents from <a href="https://yts.bz" target="_blank" rel="noreferrer">YTS.bz</a> (official).
+          Data from <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">TMDB</a> •
+          Torrents from <a href="https://yts.bz" target="_blank" rel="noreferrer">YTS.bz</a>.
           Respect copyright laws in your country.
         </p>
       </footer>
