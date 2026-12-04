@@ -76,7 +76,7 @@ export default function MovieDetail({ movie, onBack }) {
       showToast('✅ .torrent file downloaded! Open it with your torrent client.', 'success');
     } catch (err) {
       showToast(
-        '❌ .torrent download unavailable. YTS servers are blocked in your region. Use the Magnet or Copy button instead — they work everywhere!',
+        '❌ .torrent download failed. All YTS mirrors are blocked in your region. Use the Magnet or Copy button instead!',
         'error'
       );
     } finally {
@@ -86,11 +86,8 @@ export default function MovieDetail({ movie, onBack }) {
 
   const handleMagnetClick = async (torrent, index) => {
     const magnet = buildMagnet(torrent, movie.title);
-
-    // Try to open magnet link
     window.location.href = magnet;
 
-    // Also copy to clipboard as fallback
     try {
       await navigator.clipboard.writeText(magnet);
       showToast(
@@ -149,8 +146,7 @@ export default function MovieDetail({ movie, onBack }) {
           ) : (
             <>
               <div className="torrent-notice">
-                ⚠️ <strong>YTS.mx is blocked in your region.</strong> The .torrent button may not work.
-                Use <strong>Magnet</strong> or <strong>Copy</strong> buttons instead — they work everywhere!
+                ℹ️ <strong>YTS.bz</strong> is the new official YTS domain. If downloads fail, try the <strong>Magnet</strong> or <strong>Copy</strong> buttons — they work everywhere!
               </div>
               <ul className="torrent-list">
                 {torrents.map((t, i) => {
@@ -183,7 +179,7 @@ export default function MovieDetail({ movie, onBack }) {
                           className="btn file"
                           onClick={() => handleDownloadTorrent(t, i)}
                           disabled={isDownloading}
-                          title="Download .torrent file (may not work if YTS is blocked)"
+                          title="Download .torrent file via yts.bz"
                         >
                           {isDownloading ? '⏳ Downloading...' : '💾 Torrent'}
                         </button>
@@ -200,7 +196,7 @@ export default function MovieDetail({ movie, onBack }) {
             <ol>
               <li><strong>🧲 Magnet (Recommended):</strong> Opens your torrent client directly</li>
               <li><strong>📋 Copy:</strong> Copies magnet link — paste it into your torrent client manually</li>
-              <li><strong>💾 Torrent:</strong> Downloads a file — may not work if YTS is blocked in your region</li>
+              <li><strong>💾 Torrent:</strong> Downloads via <a href="https://yts.bz" target="_blank" rel="noreferrer">yts.bz</a> — may be blocked in some regions</li>
             </ol>
             <p className="torrent-tip">
               ⚠️ Don't have a torrent client? Download <a href="https://www.qbittorrent.org/" target="_blank" rel="noreferrer">qBittorrent</a> (free & open source)

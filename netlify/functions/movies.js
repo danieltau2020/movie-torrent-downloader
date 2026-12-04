@@ -2,16 +2,22 @@
 const TMDB_API_KEY = process.env.TMDB_API_KEY || '';
 const TMDB_BASE = 'https://api.themoviedb.org/3';
 
+// YTS API mirrors - yts.bz is the NEW official domain
 const YTS_MIRRORS = [
-  'https://yts.mx/api/v2',
+  'https://yts.bz/api/v2',
+  'https://yts.gg/api/v2',
   'https://yts.lt/api/v2',
   'https://yts.ag/api/v2',
+  'https://yts.am/api/v2',
 ];
 
+// YTS download mirrors - yts.bz is the NEW official domain
 const YTS_DOWNLOAD_MIRRORS = [
-  'https://yts.mx/torrent/download',
+  'https://yts.bz/torrent/download',
+  'https://yts.gg/torrent/download',
   'https://yts.lt/torrent/download',
   'https://yts.ag/torrent/download',
+  'https://yts.am/torrent/download',
 ];
 
 async function fetchTMDB(endpoint, params = {}) {
@@ -43,7 +49,7 @@ async function fetchYTS(queryTerm) {
     try {
       const res = await fetch(`${base}/list_movies.json?${params}`, {
         headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
           'Accept': 'application/json',
         },
         signal: AbortSignal.timeout(8000),
@@ -106,23 +112,17 @@ export async function handler(event, context) {
       };
     }
 
-    // Action 5: Proxy torrent file download
+    // Action 5: Proxy torrent file download via yts.bz (NEW official domain)
     if (action === 'download-torrent' && torrentHash) {
-      const mirrors = [
-        `https://yts.mx/torrent/download/${torrentHash}`,
-        `https://yts.lt/torrent/download/${torrentHash}`,
-        `https://yts.ag/torrent/download/${torrentHash}`,
-        `https://ytsapi.com/torrent/download/${torrentHash}`,
-      ];
-
-      for (const url of mirrors) {
+      for (const base of YTS_DOWNLOAD_MIRRORS) {
         try {
+          const url = `${base}/${torrentHash}`;
           const res = await fetch(url, {
             method: 'GET',
             headers: {
               'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
               'Accept': 'application/x-bittorrent,application/octet-stream,*/*',
-              'Referer': 'https://yts.mx/',
+              'Referer': 'https://yts.bz/',
             },
             signal: AbortSignal.timeout(15000),
             redirect: 'follow',
@@ -152,16 +152,15 @@ export async function handler(event, context) {
             }
           }
         } catch (err) {
-          console.warn(`Torrent download failed from ${url}:`, err.message);
+          console.warn(`Torrent download failed from ${base}:`, err.message);
         }
       }
 
-      // All mirrors failed - return JSON error so client can fallback
       return {
         statusCode: 404,
         headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
         body: JSON.stringify({
-          error: 'Torrent file unavailable from all mirrors. Use the Magnet or Copy button instead.',
+          error: 'Torrent file unavailable from all YTS mirrors. Use the Magnet or Copy button instead.',
           hash: torrentHash,
         }),
       };

@@ -377,19 +377,19 @@ body {
   }
 }
 
-/* Torrent notice banner */
+/* Torrent notice banner - now informational instead of error */
 .torrent-notice {
-  background: linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(239, 68, 68, 0.05));
-  border: 1px solid #ef4444;
-  border-left: 4px solid #ef4444;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(59, 130, 246, 0.05));
+  border: 1px solid #3b82f6;
+  border-left: 4px solid #3b82f6;
   padding: 12px 16px;
   border-radius: 8px;
   margin-bottom: 16px;
-  color: #fca5a5;
+  color: #93c5fd;
   font-size: 0.9rem;
   line-height: 1.5;
 }
 
 .torrent-notice strong {
-  color: #fecaca;
+  color: #bfdbfe;
 }
