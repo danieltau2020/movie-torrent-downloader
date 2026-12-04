@@ -1,5 +1,3 @@
-import { getPosterUrl } from '../api/movies';
-
 export default function MovieCard({ movie, onClick }) {
   return (
     <article className="movie-card" onClick={onClick}>

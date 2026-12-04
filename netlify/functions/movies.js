@@ -1,20 +1,21 @@
-// Netlify Function: TMDB for browsing + YTS for torrents
+// Netlify Function: TMDB for browsing + YTS for torrents + torrent file proxy
 const TMDB_API_KEY = process.env.TMDB_API_KEY || '';
 const TMDB_BASE = 'https://api.themoviedb.org/3';
-const YTS_BASE = 'https://yts.mx/api/v2';
 
 const YTS_MIRRORS = [
   'https://yts.mx/api/v2',
   'https://yts.lt/api/v2',
+  'https://yts.ag/api/v2',
 ];
 
-/**
- * Fetch from TMDB (browsing/searching)
- */
+const YTS_DOWNLOAD_MIRRORS = [
+  'https://yts.mx/torrent/download',
+  'https://yts.lt/torrent/download',
+  'https://yts.ag/torrent/download',
+];
+
 async function fetchTMDB(endpoint, params = {}) {
-  if (!TMDB_API_KEY) {
-    throw new Error('TMDB_API_KEY not configured');
-  }
+  if (!TMDB_API_KEY) throw new Error('TMDB_API_KEY not configured');
 
   const query = new URLSearchParams({
     api_key: TMDB_API_KEY,
@@ -31,9 +32,6 @@ async function fetchTMDB(endpoint, params = {}) {
   return res.json();
 }
 
-/**
- * Fetch from YTS (torrent lookup) - tries multiple mirrors
- */
 async function fetchYTS(queryTerm) {
   const params = new URLSearchParams({
     query_term: queryTerm,
@@ -62,7 +60,7 @@ async function fetchYTS(queryTerm) {
 }
 
 export async function handler(event, context) {
-  const { action, query, movieId, title, year } = event.queryStringParameters || {};
+  const { action, query, movieId, title, year, torrentHash } = event.queryStringParameters || {};
 
   try {
     // Action 1: Browse popular movies (TMDB)
@@ -105,6 +103,46 @@ export async function handler(event, context) {
         statusCode: 200,
         headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
         body: JSON.stringify({ source: 'yts', data: movies }),
+      };
+    }
+
+    // Action 5: Proxy torrent file download (bypasses yts.mx DNS issues)
+    if (action === 'download-torrent' && torrentHash) {
+      for (const base of YTS_DOWNLOAD_MIRRORS) {
+        try {
+          const url = `${base}/${torrentHash}`;
+          const res = await fetch(url, {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            },
+            signal: AbortSignal.timeout(15000),
+            redirect: 'follow',
+          });
+
+          if (res.ok) {
+            const contentType = res.headers.get('content-type');
+            if (contentType && contentType.includes('application/x-bittorrent')) {
+              const buffer = await res.arrayBuffer();
+              return {
+                statusCode: 200,
+                headers: {
+                  'Content-Type': 'application/x-bittorrent',
+                  'Content-Disposition': `attachment; filename="${torrentHash}.torrent"`,
+                  'Access-Control-Allow-Origin': '*',
+                },
+                body: Buffer.from(buffer).toString('base64'),
+                isBase64Encoded: true,
+              };
+            }
+          }
+        } catch (err) {
+          console.warn(`Torrent download failed from ${base}:`, err.message);
+        }
+      }
+
+      return {
+        statusCode: 404,
+        body: JSON.stringify({ error: 'Could not download torrent file from any mirror' }),
       };
     }
 

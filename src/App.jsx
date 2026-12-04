@@ -84,8 +84,6 @@ export default function App() {
 
       <footer className="app-footer">
         <p>
-          Movie data from <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">TMDB</a> •
-          Torrents from <a href="https://yts.mx" target="_blank" rel="noreferrer">YTS</a>.
           Respect copyright laws in your country.
         </p>
       </footer>
