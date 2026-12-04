@@ -32,40 +32,31 @@ export async function findTorrents(title, year) {
 
 /**
  * Download torrent file via Netlify proxy.
- * Falls back to direct YTS link if proxy fails.
+ * NO fallback to direct YTS link (it's blocked).
  */
 export async function downloadTorrentFile(torrentHash) {
-  // Try Netlify proxy first
-  try {
-    const res = await fetch(`${API_BASE}?action=download-torrent&torrentHash=${torrentHash}`);
-    if (res.ok) {
-      const blob = await res.blob();
-      if (blob.size > 100) {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${torrentHash}.torrent`;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
-        return;
-      }
-    }
-  } catch (err) {
-    console.warn('Proxy download failed, trying direct:', err.message);
+  const res = await fetch(`${API_BASE}?action=download-torrent&torrentHash=${torrentHash}`);
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.error || `Server returned ${res.status}`);
   }
 
-  // Fallback: open direct YTS link in new tab
-  const directUrl = `https://yts.mx/torrent/download/${torrentHash}`;
-  const link = document.createElement('a');
-  link.href = directUrl;
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  link.download = `${torrentHash}.torrent`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  const blob = await res.blob();
+
+  // Validate it's actually a torrent file (not an HTML error page)
+  if (blob.size < 100) {
+    throw new Error('Downloaded file is too small — likely an error page');
+  }
+
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${torrentHash}.torrent`;
+  document.body.appendChild(a);
+  a.click();
+  window.URL.revokeObjectURL(url);
+  document.body.removeChild(a);
 }
 
 export function getPosterUrl(path, size = 'w500') {

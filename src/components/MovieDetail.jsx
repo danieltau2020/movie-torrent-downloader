@@ -10,9 +10,9 @@ export default function MovieDetail({ movie, onBack }) {
   const [details, setDetails] = useState(null);
   const [torrents, setTorrents] = useState([]);
   const [loadingTorrents, setLoadingTorrents] = useState(true);
-  const [copiedIndex, setCopiedIndex] = useState(null);      // ← Use INDEX not hash
-  const [downloadingIndex, setDownloadingIndex] = useState(null); // ← Use INDEX not hash
-  const [toast, setToast] = useState(null);                   // ← New toast notification
+  const [copiedIndex, setCopiedIndex] = useState(null);
+  const [downloadingIndex, setDownloadingIndex] = useState(null);
+  const [toast, setToast] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,10 +41,9 @@ export default function MovieDetail({ movie, onBack }) {
     return () => { cancelled = true; };
   }, [movie.id, movie.originalTitle, movie.year]);
 
-  // Auto-hide toast after 3 seconds
   useEffect(() => {
     if (toast) {
-      const timer = setTimeout(() => setToast(null), 3500);
+      const timer = setTimeout(() => setToast(null), 4000);
       return () => clearTimeout(timer);
     }
   }, [toast]);
@@ -58,7 +57,6 @@ export default function MovieDetail({ movie, onBack }) {
     try {
       await navigator.clipboard.writeText(magnet);
     } catch (err) {
-      // Fallback for older browsers
       const textArea = document.createElement('textarea');
       textArea.value = magnet;
       document.body.appendChild(textArea);
@@ -67,7 +65,7 @@ export default function MovieDetail({ movie, onBack }) {
       document.body.removeChild(textArea);
     }
     setCopiedIndex(index);
-    showToast('✅ Magnet link copied to clipboard! Paste it into your torrent client.', 'success');
+    showToast('✅ Magnet link copied! Paste it into your torrent client (qBittorrent, uTorrent, etc.)', 'success');
     setTimeout(() => setCopiedIndex(null), 2500);
   };
 
@@ -77,7 +75,10 @@ export default function MovieDetail({ movie, onBack }) {
       await downloadTorrentFile(torrent.hash);
       showToast('✅ .torrent file downloaded! Open it with your torrent client.', 'success');
     } catch (err) {
-      showToast('❌ .torrent download failed. Use the Magnet or Copy button instead.', 'error');
+      showToast(
+        '❌ .torrent download unavailable. YTS servers are blocked in your region. Use the Magnet or Copy button instead — they work everywhere!',
+        'error'
+      );
     } finally {
       setDownloadingIndex(null);
     }
@@ -89,16 +90,16 @@ export default function MovieDetail({ movie, onBack }) {
     // Try to open magnet link
     window.location.href = magnet;
 
-    // Also copy to clipboard as fallback (in case browser blocks magnet:)
+    // Also copy to clipboard as fallback
     try {
       await navigator.clipboard.writeText(magnet);
       showToast(
-        '🧲 Magnet link opened (and copied to clipboard as backup). If nothing happened, paste the link into your torrent client manually.',
+        '🧲 Magnet link opened + copied to clipboard. If your torrent client did not launch, paste the link manually.',
         'info'
       );
     } catch {
       showToast(
-        '🧲 Magnet link opened. If your torrent client did not launch, use the Copy button instead.',
+        '🧲 Magnet link opened. If nothing happened, use the Copy button to get the link manually.',
         'info'
       );
     }
@@ -115,7 +116,6 @@ export default function MovieDetail({ movie, onBack }) {
         <div className="backdrop" style={{ backgroundImage: `url(${movie.backdrop})` }} />
       )}
 
-      {/* Toast notification */}
       {toast && (
         <div className={`toast toast-${toast.type}`}>
           {toast.message}
@@ -147,54 +147,60 @@ export default function MovieDetail({ movie, onBack }) {
               </p>
             </div>
           ) : (
-            <ul className="torrent-list">
-              {torrents.map((t, i) => {
-                const isCopied = copiedIndex === i;
-                const isDownloading = downloadingIndex === i;
-                return (
-                  <li key={`${t.hash}-${i}`} className="torrent-item">
-                    <div className="torrent-meta">
-                      <span className="quality">{t.quality}</span>
-                      <span className="type">{t.type || 'bluray'}</span>
-                      <span className="size">{t.size}</span>
-                      {t.video_codec && <span className="codec">{t.video_codec}</span>}
-                    </div>
-                    <div className="torrent-actions">
-                      <button
-                        className="btn magnet"
-                        onClick={() => handleMagnetClick(t, i)}
-                        title="Open in torrent client"
-                      >
-                        🧲 Magnet
-                      </button>
-                      <button
-                        className="btn copy"
-                        onClick={() => handleCopyMagnet(t, i)}
-                        title="Copy magnet link to clipboard"
-                      >
-                        {isCopied ? '✅ Copied!' : '📋 Copy'}
-                      </button>
-                      <button
-                        className="btn file"
-                        onClick={() => handleDownloadTorrent(t, i)}
-                        disabled={isDownloading}
-                        title="Download .torrent file"
-                      >
-                        {isDownloading ? '⏳ Downloading...' : '💾 .torrent'}
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+            <>
+              <div className="torrent-notice">
+                ⚠️ <strong>YTS.mx is blocked in your region.</strong> The .torrent button may not work.
+                Use <strong>Magnet</strong> or <strong>Copy</strong> buttons instead — they work everywhere!
+              </div>
+              <ul className="torrent-list">
+                {torrents.map((t, i) => {
+                  const isCopied = copiedIndex === i;
+                  const isDownloading = downloadingIndex === i;
+                  return (
+                    <li key={`${t.hash}-${i}`} className="torrent-item">
+                      <div className="torrent-meta">
+                        <span className="quality">{t.quality}</span>
+                        <span className="type">{t.type || 'bluray'}</span>
+                        <span className="size">{t.size}</span>
+                        {t.video_codec && <span className="codec">{t.video_codec}</span>}
+                      </div>
+                      <div className="torrent-actions">
+                        <button
+                          className="btn magnet"
+                          onClick={() => handleMagnetClick(t, i)}
+                          title="Open in torrent client"
+                        >
+                          🧲 Magnet
+                        </button>
+                        <button
+                          className="btn copy"
+                          onClick={() => handleCopyMagnet(t, i)}
+                          title="Copy magnet link to clipboard"
+                        >
+                          {isCopied ? '✅ Copied!' : '📋 Copy'}
+                        </button>
+                        <button
+                          className="btn file"
+                          onClick={() => handleDownloadTorrent(t, i)}
+                          disabled={isDownloading}
+                          title="Download .torrent file (may not work if YTS is blocked)"
+                        >
+                          {isDownloading ? '⏳ Downloading...' : '💾 .torrent'}
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
 
           <div className="download-help">
             <h4>📖 How to Download</h4>
             <ol>
-              <li><strong>Magnet:</strong> Opens your torrent client (qBittorrent, uTorrent, etc.)</li>
-              <li><strong>Copy:</strong> Copies magnet link — paste it into your torrent client manually</li>
-              <li><strong>.torrent:</strong> Downloads a file — open it with your torrent client</li>
+              <li><strong>🧲 Magnet (Recommended):</strong> Opens your torrent client directly</li>
+              <li><strong>📋 Copy:</strong> Copies magnet link — paste it into your torrent client manually</li>
+              <li><strong>💾 Torrent:</strong> Downloads a file — may not work if YTS is blocked in your region</li>
             </ol>
             <p className="torrent-tip">
               ⚠️ Don't have a torrent client? Download <a href="https://www.qbittorrent.org/" target="_blank" rel="noreferrer">qBittorrent</a> (free & open source)
